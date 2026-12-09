@@ -3,7 +3,6 @@ package com.zeroregard.ars_technica.entity;
 import com.simibubi.create.AllSoundEvents;
 import com.zeroregard.ars_technica.helpers.RecipeHelpers;
 import com.zeroregard.ars_technica.registry.EntityRegistry;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -46,12 +45,13 @@ public class ArcanePressEntity extends AbstractDensificationEntity {
                 setPos(currentPos.add(0, 1f, 0));
             }
 
-            RegistryAccess registryAccess = world.registryAccess();
             var recipe = pressingRecipe.get().value();
-            ItemStack pressedStack = recipe.getResultItem(registryAccess);
-            pressedStack.setCount(1);
-
-            growOutput(item, pressedStack);
+            List<ItemStack> results = recipe.rollResults(world.random);
+            for (ItemStack pressedStack : results) {
+                if (!pressedStack.isEmpty()) {
+                    growOutput(item, pressedStack);
+                }
+            }
 
             currentStack.shrink(1);
 

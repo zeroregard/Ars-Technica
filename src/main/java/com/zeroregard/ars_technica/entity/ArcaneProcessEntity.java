@@ -134,20 +134,40 @@ public abstract class ArcaneProcessEntity extends Entity implements Colorable {
     }
 
     protected void growOutput(ItemEntity input, ItemStack outputStack) {
+        if (outputStack.isEmpty()) {
+            return;
+        }
         if (currentOutput != null && currentOutput.isRemoved()) {
             currentOutput = null;
         }
-        if (currentOutput != null && currentOutput.getItem().getItem() == outputStack.getItem() && currentOutput.getItem().getCount() < currentOutput.getItem().getMaxStackSize()) {
+        int remaining = outputStack.getCount();
+        int maxStackSize = outputStack.getMaxStackSize();
+        if (currentOutput != null
+                && ItemStack.isSameItemSameComponents(currentOutput.getItem(), outputStack)
+                && currentOutput.getItem().getCount() < maxStackSize) {
             ItemStack currentOutputItem = currentOutput.getItem();
-            ItemStack newStack = currentOutputItem.copyWithCount(currentOutputItem.getCount() + 1);
+            int toAdd = Math.min(remaining, maxStackSize - currentOutputItem.getCount());
+            ItemStack newStack = currentOutputItem.copyWithCount(currentOutputItem.getCount() + toAdd);
             currentOutput.discard();
 
-            currentOutput = new ItemEntity(world, input.getX(), input.getY(), input.getZ(), newStack);
-            world.addFreshEntity(currentOutput);
-        } else {
-            currentOutput = new ItemEntity(world, input.getX(), input.getY(), input.getZ(), outputStack);
-            world.addFreshEntity(currentOutput);
+            currentOutput = spawnOutputEntity(input, newStack);
+            remaining -= toAdd;
         }
+        while (remaining > 0) {
+            int spawnCount = Math.min(remaining, maxStackSize);
+            currentOutput = spawnOutputEntity(input, outputStack.copyWithCount(spawnCount));
+            remaining -= spawnCount;
+        }
+    }
+
+    private ItemEntity spawnOutputEntity(ItemEntity input, ItemStack stack) {
+        ItemEntity entity = new ItemEntity(world, input.getX(), input.getY(), input.getZ(), stack);
+        if (isBoundToDepot()) {
+            entity.setDeltaMovement(Vec3.ZERO);
+            entity.setPickUpDelay(10);
+        }
+        world.addFreshEntity(entity);
+        return entity;
     }
 
     protected void moveToItem() {
@@ -229,20 +249,12 @@ public abstract class ArcaneProcessEntity extends Entity implements Colorable {
         }
 
         currentOutput = null;
-        
+
         ItemEntity tempEntity = new ItemEntity(world, getX(), getY(), getZ(), extracted);
         process(tempEntity);
         tempEntity.discard();
 
-        if (currentOutput != null && !currentOutput.isRemoved()) {
-            ItemStack outputStack = currentOutput.getItem();
-            currentOutput.discard();
-            ItemEntity outputEntity = new ItemEntity(world, getX(), getY(), getZ(), outputStack);
-            outputEntity.setDeltaMovement(Vec3.ZERO);
-            outputEntity.setPickUpDelay(10);
-            world.addFreshEntity(outputEntity);
-            currentOutput = null;
-        }
+        currentOutput = null;
     }
 
     protected abstract boolean canProcessStack(ItemStack stack);

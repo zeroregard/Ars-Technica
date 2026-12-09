@@ -2,8 +2,8 @@ package com.zeroregard.ars_technica.entity;
 
 import com.simibubi.create.AllSoundEvents;
 import com.simibubi.create.content.equipment.sandPaper.SandPaperPolishingRecipe;
+import com.simibubi.create.content.processing.recipe.ProcessingRecipe;
 import com.zeroregard.ars_technica.registry.EntityRegistry;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -62,13 +62,20 @@ public class ArcanePolishEntity extends ArcaneProcessEntity implements GeoEntity
                 setPos(currentPos.add(Math.random() / 8f, distanceToItem, Math.random() / 8f));
             }
 
-            RegistryAccess registryAccess = world.registryAccess();
             var firstRecipe = polishingRecipes.getFirst();
             var recipe = firstRecipe.value();
-            ItemStack polishedStack = recipe.getResultItem(registryAccess);
-            polishedStack.setCount(1);
-
-            growOutput(item, polishedStack);
+            if (recipe instanceof ProcessingRecipe<?, ?> processingRecipe) {
+                for (ItemStack polishedStack : processingRecipe.rollResults(world.random)) {
+                    if (!polishedStack.isEmpty()) {
+                        growOutput(item, polishedStack);
+                    }
+                }
+            } else {
+                ItemStack polishedStack = recipe.getResultItem(world.registryAccess()).copy();
+                if (!polishedStack.isEmpty()) {
+                    growOutput(item, polishedStack);
+                }
+            }
 
             currentStack.shrink(1);
 
